@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APA 7 參考文獻產生器</title>
+<style>
+  :root{
+    --ink:#1c2434; --muted:#657084; --line:#dfe4ec; --paper:#ffffff;
+    --accent:#2457d6; --accent-dark:#173fa8; --soft:#eef3ff; --ok:#0f7a55;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; color:var(--ink);
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, #dbe7ff 0, transparent 34%),
+      radial-gradient(circle at 88% 90%, #e5f5ee 0, transparent 30%),
+      #f4f6fa;
+    padding:32px 18px 56px;
+  }
+  .wrap{max-width:980px;margin:0 auto}
+  header{text-align:center;margin-bottom:26px}
+  .eyebrow{display:inline-block;background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--muted);letter-spacing:.04em}
+  h1{font-size:clamp(27px,4vw,40px);margin:14px 0 8px;letter-spacing:-.02em}
+  header p{color:var(--muted);margin:0;font-size:15px}
+  .layout{display:grid;grid-template-columns:1.12fr .88fr;gap:20px;align-items:start}
+  .card{background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 34px rgba(30,45,75,.07)}
+  .form-card{padding:24px}
+  .result-card{padding:24px;position:sticky;top:20px}
+  .tabs{display:flex;gap:8px;background:#f2f5fa;padding:5px;border-radius:12px;margin-bottom:22px}
+  .tab{flex:1;border:0;background:transparent;color:var(--muted);padding:10px 8px;border-radius:9px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  .tab.active{background:#fff;color:var(--accent);box-shadow:0 2px 8px rgba(20,40,80,.09)}
+  label{display:block;font-size:13px;font-weight:700;margin:0 0 7px;color:#34405a}
+  .field{margin-bottom:15px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  input,textarea,select{
+    width:100%;border:1px solid var(--line);border-radius:10px;background:#fbfcfe;
+    padding:11px 12px;font:inherit;font-size:14px;color:var(--ink);transition:.18s;
+  }
+  textarea{resize:vertical;min-height:84px;line-height:1.55}
+  input:focus,textarea:focus,select:focus{outline:none;border-color:#8ca9ed;background:#fff;box-shadow:0 0 0 3px rgba(36,87,214,.1)}
+  .hint{font-size:12px;color:var(--muted);margin:7px 0 0;line-height:1.5}
+  .doi-row{display:flex;gap:9px}
+  .doi-row input{flex:1}
+  .btn{border:0;border-radius:10px;padding:11px 16px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:.18s}
+  .btn:hover{transform:translateY(-1px)}
+  .btn-primary{background:var(--accent);color:#fff;width:100%;padding:14px;font-size:15px}
+  .btn-primary:hover{background:var(--accent-dark)}
+  .btn-light{background:#fff;border:1px solid var(--line);color:#31405e;white-space:nowrap}
+  .btn-light:hover{border-color:#aab8d4;background:#f8faff}
+  .status{font-size:12.5px;margin:9px 0 0;min-height:18px;color:var(--muted)}
+  .status.good{color:var(--ok)}
+  .status.bad{color:#b23b3b}
+  .empty{border:1px dashed #cfd8e7;border-radius:12px;padding:34px 18px;text-align:center;color:var(--muted);font-size:14px;line-height:1.7;background:#fafbfe}
+  .reference{
+    font-family:"Times New Roman",Times,serif;font-size:17px;line-height:1.8;
+    padding-left:2em;text-indent:-2em;color:#111;margin:0 0 16px;word-break:break-word;
+  }
+  .reference em{font-style:italic}
+  .intext{background:var(--soft);border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.65;color:#2b3b5e}
+  .intext strong{display:block;font-size:12px;letter-spacing:.04em;color:#5a6d95;margin-bottom:4px;text-transform:uppercase}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:18px}
+  .actions .wide{grid-column:1/-1}
+  .actions .btn{width:100%;padding:11px 8px}
+  .btn-copy{background:var(--accent);color:#fff}
+  .btn-copy:hover{background:var(--accent-dark)}
+  .note{font-size:12px;color:var(--muted);margin:16px 0 0;line-height:1.65;border-top:1px solid #edf0f5;padding-top:14px}
+  .hidden{display:none!important}
+  footer{text-align:center;color:#8791a5;font-size:12px;margin-top:26px;line-height:1.7}
+  @media(max-width:760px){
+    body{padding:22px 12px 42px}
+    .layout{grid-template-columns:1fr}
+    .result-card{position:static}
+    .row{grid-template-columns:1fr}
+    .form-card,.result-card{padding:20px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">APA 7th Edition · 一鍵完成參考文獻</div>
+    <h1>APA 參考文獻產生器</h1>
+    <p>輸入文獻資料，自動產生可直接貼進論文的 APA 7 格式。</p>
+  </header>
+
+  <div class="layout">
+    <section class="card form-card">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-type="journal" role="tab">期刊文章</button>
+        <button class="tab" data-type="book" role="tab">書籍</button>
+        <button class="tab" data-type="web" role="tab">網頁</button>
+      </div>
+
+      <div class="field">
+        <label for="doi">用 DOI 自動帶入資料</label>
+        <div class="doi-row">
+          <input id="doi" type="text" placeholder="例如：10.1037/edu0000946">
+          <button id="lookupBtn" class="btn btn-light" type="button">自動填入</button>
+        </div>
+        <p id="lookupStatus" class="status">貼上 DOI，系統會透過 Crossref 抓取期刊資料。</p>
+      </div>
+
+      <div class="field">
+        <label for="authors">作者</label>
+        <textarea id="authors" placeholder="每行一位作者，例如：&#10;Smith, John&#10;Doe, Jane A."></textarea>
+        <p class="hint">格式：姓, 名，或直接輸入「名 姓」。系統會自動轉成 Last, F. M.。</p>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="year">年份</label>
+          <input id="year" type="text" placeholder="2025">
+        </div>
+        <div class="field" id="dateField">
+          <label for="fullDate">完整日期（網頁用，可留空）</label>
+          <input id="fullDate" type="text" placeholder="2024, May 30">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="title">文獻標題</label>
+        <input id="title" type="text" placeholder="請輸入文章、書籍或網頁標題">
+        <p class="hint">APA 標題通常使用句子式大寫（只有首字、專有名詞與冒號後首字大寫）。</p>
+      </div>
+
+      <div id="journalFields">
+        <div class="field">
+          <label for="journal">期刊名稱</label>
+          <input id="journal" type="text" placeholder="Journal of Educational Psychology">
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="volume">卷號 Volume</label>
+            <input id="volume" type="text" placeholder="117">
+          </div>
+          <div class="field">
+            <label for="issue">期號 Issue</label>
+            <input id="issue" type="text" placeholder="5">
+          </div>
+        </div>
+        <div class="field">
+          <label for="pages">頁碼</label>
+          <input id="pages" type="text" placeholder="772–788">
+        </div>
+      </div>
+
+      <div id="bookFields" class="hidden">
+        <div class="row">
+          <div class="field">
+            <label for="edition">版次（可留空）</label>
+            <input id="edition" type="text" placeholder="2nd">
+          </div>
+          <div class="field">
+            <label for="publisher">出版社</label>
+            <input id="publisher" type="text" placeholder="American Psychological Association">
+          </div>
+        </div>
+      </div>
+
+      <div id="webFields" class="hidden">
+        <div class="field">
+          <label for="siteName">網站名稱</label>
+          <input id="siteName" type="text" placeholder="HowStuffWorks">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="url">DOI 或 URL（可留空）</label>
+        <input id="url" type="text" placeholder="https://doi.org/10.1037/edu0000946">
+      </div>
+
+      <button id="generateBtn" class="btn btn-primary" type="button">產生 APA 格式</button>
+    </section>
+
+    <aside class="card result-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+        <h2 style="font-size:17px;margin:0">格式預覽</h2>
+        <span style="font-size:12px;color:var(--muted)">APA 7</span>
+      </div>
+
+      <div id="emptyState" class="empty">
+        填寫左側資料後按下「產生 APA 格式」<br>即可預覽、複製或下載檔案。
+      </div>
+
+      <div id="resultArea" class="hidden">
+        <p id="referenceText" class="reference"></p>
+        <div class="intext">
+          <strong>文中引用 In-text citation</strong>
+          <span id="inText"></span>
+        </div>
+        <div class="actions">
+          <button id="copyRichBtn" class="btn btn-copy wide" type="button">複製格式（可直接貼到 Word）</button>
+          <button id="copyPlainBtn" class="btn btn-light" type="button">複製純文字</button>
+          <button id="downloadBtn" class="btn btn-light" type="button">下載 Word 檔</button>
+        </div>
+        <p class="note">貼進 Word 後，請將段落設為「懸掛縮排 2 字元」、行距設為「2 倍」，即可符合 APA 7 參考文獻格式。</p>
+      </div>
+    </aside>
+  </div>
+
+  <footer>本工具依 APA 7th edition 常見格式製作，特殊文獻類型仍請依學校規範微調。</footer>
+</div>
+
+<script>
+let currentType = 'journal';
+let lastReferenceHTML = '';
+let lastReferenceText = '';
+let lastInText = '';
+
+const $ = id => document.getElementById(id);
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    currentType = tab.dataset.type;
+    $('journalFields').classList.toggle('hidden', currentType !== 'journal');
+    $('bookFields').classList.toggle('hidden', currentType !== 'book');
+    $('webFields').classList.toggle('hidden', currentType !== 'web');
+    $('dateField').classList.toggle('hidden', currentType !== 'web');
+    $('emptyState').classList.remove('hidden');
+    $('resultArea').classList.add('hidden');
+  });
+});
+
+function esc(s){
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function clean(s){ return String(s || '').trim().replace(/\s+/g, ' '); }
+
+function initials(given){
+  return clean(given).split(/[\s-]+/).filter(Boolean)
+    .map(part => part[0] ? part[0].toUpperCase() + '.' : '')
+    .join(' ');
+}
+
+function parseAuthors(raw){
+  return raw.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
+    let family = '', given = '';
+    if(line.includes(',')){
+      const i = line.indexOf(',');
+      family = line.slice(0, i).trim();
+      given = line.slice(i + 1).trim();
+    } else {
+      const parts = line.split(/\s+/);
+      family = parts.length > 1 ? parts.pop() : parts[0];
+      given = parts.join(' ');
+    }
+    return {family, given, initial: initials(given)};
+  });
+}
+
+function formatAuthors(authors){
+  const list = authors.map(a => a.initial ? `${a.family}, ${a.initial}` : a.family);
+  if(!list.length) return '';
+  if(list.length === 1) return list[0];
+  if(list.length === 2) return `${list[0]}, & ${list[1]}`;
+  if(list.length <= 20) return list.slice(0,-1).join(', ') + ', & ' + list[list.length-1];
+  return list.slice(0,19).join(', ') + ', . . . ' + list[list.length-1];
+}
+
+function inTextAuthors(authors){
+  if(!authors.length) return '';
+  if(authors.length === 1) return authors[0].family;
+  if(authors.length === 2) return `${authors[0].family} & ${authors[1].family}`;
+  return `${authors[0].family} et al.`;
+}
+
+function normalizeUrl(value){
+  let v = clean(value);
+  if(!v) return '';
+  if(/^10\.\d{4,9}\//.test(v)) return 'https://doi.org/' + v;
+  if(/^doi:\s*/i.test(v)) return 'https://doi.org/' + v.replace(/^doi:\s*/i, '');
+  return v;
+}
+
+function buildReference(){
+  const authors = parseAuthors($('authors').value);
+  const authorText = formatAuthors(authors);
+  const year = clean($('year').value) || 'n.d.';
+  const title = clean($('title').value);
+  const url = normalizeUrl($('url').value);
+  const link = url ? (url.endsWith('.') ? url.slice(0,-1) : url) : '';
+
+  if(!title){
+    throw new Error('請先輸入文獻標題。');
+  }
+
+  let html = '';
+  let plain = '';
+  const prefix = authorText ? esc(authorText) + '. ' : '';
+
+  if(currentType === 'journal'){
+    const journal = clean($('journal').value);
+    const volume = clean($('volume').value);
+    const issue = clean($('issue').value);
+    const pages = clean($('pages').value);
+    if(!journal) throw new Error('請輸入期刊名稱。');
+    html = prefix + `(${esc(year)}). ${esc(title)}. <em>${esc(journal)}</em>`;
+    plain = (authorText ? authorText + '. ' : '') + `(${year}). ${title}. ${journal}`;
+    if(volume){
+      html += `, <em>${esc(volume)}</em>`;
+      plain += `, ${volume}`;
+      if(issue){ html += `(${esc(issue)})`; plain += `(${issue})`; }
+    }
+    if(pages){ html += `, ${esc(pages)}`; plain += `, ${pages}`; }
+    html += '.';
+    plain += '.';
+    if(link){ html += ` ${esc(link)}`; plain += ` ${link}`; }
+  }
+
+  if(currentType === 'book'){
+    const edition = clean($('edition').value);
+    const publisher = clean($('publisher').value);
+    const editionText = edition ? ` (${edition} ed.)` : '';
+    html = prefix + `(${esc(year)}). <em>${esc(title)}</em>${esc(editionText)}.`;
+    plain = (authorText ? authorText + '. ' : '') + `(${year}). ${title}${editionText}.`;
+    if(publisher){ html += ` ${esc(publisher)}.`; plain += ` ${publisher}.`; }
+    if(link){ html += ` ${esc(link)}`; plain += ` ${link}`; }
+  }
+
+  if(currentType === 'web'){
+    const site = clean($('siteName').value);
+    const fullDate = clean($('fullDate').value);
+    const dateText = fullDate || year;
+    html = prefix + `(${esc(dateText)}). <em>${esc(title)}</em>.`;
+    plain = (authorText ? authorText + '. ' : '') + `(${dateText}). ${title}.`;
+    if(site){ html += ` ${esc(site)}.`; plain += ` ${site}.`; }
+    if(link){ html += ` ${esc(link)}`; plain += ` ${link}`; }
+  }
+
+  const inText = `(${inTextAuthors(authors)}, ${year})`;
+  return {html, plain, inText};
+}
+
+function render(){
+  try{
+    const result = buildReference();
+    lastReferenceHTML = result.html;
+    lastReferenceText = result.plain;
+    lastInText = result.inText;
+    $('referenceText').innerHTML = result.html;
+    $('inText').textContent = result.inText;
+    $('emptyState').classList.add('hidden');
+    $('resultArea').classList.remove('hidden');
+  }catch(err){
+    alert(err.message);
+  }
+}
+
+$('generateBtn').addEventListener('click', render);
+
+async function copyRich(){
+  if(!lastReferenceHTML) return;
+  try{
+    const item = new ClipboardItem({
+      'text/html': new Blob([lastReferenceHTML], {type:'text/html'}),
+      'text/plain': new Blob([lastReferenceText], {type:'text/plain'})
+    });
+    await navigator.clipboard.write([item]);
+    flash('已複製格式，可直接貼到 Word。');
+  }catch(e){
+    await navigator.clipboard.writeText(lastReferenceText);
+    flash('已複製純文字版本。');
+  }
+}
+
+async function copyPlain(){
+  if(!lastReferenceText) return;
+  await navigator.clipboard.writeText(lastReferenceText);
+  flash('已複製純文字。');
+}
+
+function flash(msg){
+  const btn = $('copyRichBtn');
+  const old = btn.textContent;
+  btn.textContent = msg;
+  setTimeout(()=>{ btn.textContent = old; }, 1600);
+}
+
+$('copyRichBtn').addEventListener('click', copyRich);
+$('copyPlainBtn').addEventListener('click', copyPlain);
+
+$('downloadBtn').addEventListener('click', () => {
+  if(!lastReferenceHTML) return;
+  const doc = `<html xmlns:o="urn:schemas-microsoft-com:office:office"
+    xmlns:w="urn:schemas-microsoft-com:office:word"
+    xmlns="http://www.w3.org/TR/REC-html40">
+    <head><meta charset="utf-8"><title>APA Reference</title>
+    <style>
+      body{font-family:"Times New Roman",serif;font-size:12pt;line-height:2;}
+      p{margin:0;padding-left:0.5in;text-indent:-0.5in;}
+    </style></head>
+    <body><p>${lastReferenceHTML}</p></body></html>`;
+  const blob = new Blob(['\ufeff', doc], {type:'application/msword'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'APA_reference.doc';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(a.href);
+});
+
+$('lookupBtn').addEventListener('click', async () => {
+  const raw = clean($('doi').value).replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
+  const status = $('lookupStatus');
+  if(!raw){ status.className = 'status bad'; status.textContent = '請先輸入 DOI。'; return; }
+  status.className = 'status'; status.textContent = '正在查詢 Crossref…';
+  try{
+    const res = await fetch('https://api.crossref.org/works/' + encodeURIComponent(raw));
+    if(!res.ok) throw new Error('查無此 DOI');
+    const data = (await res.json()).message;
+    const authors = (data.author || []).map(a => [a.family || '', a.given || ''].join(', ')).join('\n');
+    $('authors').value = authors;
+    $('year').value = (data.published && data.published['date-parts'] && data.published['date-parts'][0][0]) || '';
+    $('title').value = (data.title && data.title[0]) || '';
+    $('journal').value = (data['container-title'] && data['container-title'][0]) || '';
+    $('volume').value = data.volume || '';
+    $('issue').value = data.issue || '';
+    $('pages').value = data.page || '';
+    $('url').value = 'https://doi.org/' + (data.DOI || raw);
+    status.className = 'status good';
+    status.textContent = '已成功帶入文獻資料，請確認標題大小寫後按「產生 APA 格式」。';
+  }catch(err){
+    status.className = 'status bad';
+    status.textContent = '查詢失敗：請確認 DOI 是否正確，或手動填寫資料。';
+  }
+});
+</script>
+</body>
+</html>
